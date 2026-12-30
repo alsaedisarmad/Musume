@@ -16,45 +16,45 @@
   --bg: #07110F;
   --surface: #0F1F1C;
   --surface-elevated: #142824;
-  --surface-glass: rgba(15, 31, 28, 0.84);
-  --surface-glass-strong: rgba(7, 17, 15, 0.92);
+  --surface-glass: rgba(15, 31, 28, 0.85);
+  --surface-glass-strong: rgba(7, 17, 15, 0.93);
   --ivory: #F3E9D2;
   --muted: #A9A18C;
   --gold: #C6A45C;
   --gold-light: #EBD59A;
-  --gold-hairline: rgba(198, 164, 92, 0.28);
-  --gold-hairline-strong: rgba(235, 213, 154, 0.56);
+  --gold-hairline: rgba(198, 164, 92, 0.34);
+  --gold-hairline-strong: rgba(235, 213, 154, 0.62);
   --velvet: #4A1420;
   --velvet-deep: #2D0B13;
   --velvet-light: #6B1E2F;
   --mood-tint: rgba(198, 164, 92, 0.06);
   --mood-accent: #C6A45C;
-  --mood-glow: rgba(235, 213, 154, 0.16);
+  --mood-glow: rgba(235, 213, 154, 0.22);
   color-scheme: dark;
 }
 
 :root[data-theme="dawn"] {
   --mood-tint: rgba(230, 178, 160, 0.12);
   --mood-accent: #DFB09A;
-  --mood-glow: rgba(242, 198, 173, 0.2);
+  --mood-glow: rgba(242, 198, 173, 0.24);
 }
 
 :root[data-theme="day"] {
   --mood-tint: rgba(199, 225, 221, 0.09);
   --mood-accent: #D7C18E;
-  --mood-glow: rgba(235, 213, 154, 0.22);
+  --mood-glow: rgba(235, 213, 154, 0.24);
 }
 
 :root[data-theme="sunset"] {
-  --mood-tint: rgba(229, 158, 122, 0.13);
+  --mood-tint: rgba(229, 158, 122, 0.14);
   --mood-accent: #E2A87C;
-  --mood-glow: rgba(245, 190, 140, 0.24);
+  --mood-glow: rgba(245, 190, 140, 0.28);
 }
 
 :root[data-theme="night"] {
   --mood-tint: rgba(110, 152, 178, 0.08);
   --mood-accent: #C6A45C;
-  --mood-glow: rgba(198, 164, 92, 0.18);
+  --mood-glow: rgba(198, 164, 92, 0.22);
 }
 
 *,
@@ -70,6 +70,7 @@ html {
   font-size: 16px;
   scroll-behavior: auto;
   overflow-x: clip;
+  /* Arabic text ALWAYS stays crisp and smooth, never pixelated */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -84,13 +85,13 @@ body {
   overflow-x: clip;
 }
 
-/* Ultra-light static ambient vignette without heavy per-pixel radial dot tiling */
+/* Soft static vignette framing the HD-2D museum */
 .museum-grain {
   pointer-events: none;
   position: fixed;
   inset: 0;
   z-index: 2;
-  background: radial-gradient(ellipse at 50% 35%, transparent 55%, rgba(4, 10, 8, 0.32) 100%);
+  background: radial-gradient(ellipse at 50% 42%, transparent 56%, rgba(4, 10, 8, 0.34) 100%);
 }
 
 .font-display {
@@ -111,49 +112,76 @@ select:focus-visible {
   outline-offset: 2px;
 }
 
-/* Luxury gold hairline card surface (light GPU shadow for silky scrolling) */
+/* Luxury HD-2D panel with subtle stepped gold corner accent */
 .museum-panel {
   background: var(--surface-glass);
   border: 1px solid var(--gold-hairline);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  box-shadow:
+    inset 0 0 0 1px rgba(235, 213, 154, 0.06),
+    0 10px 26px rgba(0, 0, 0, 0.36);
 }
 
 .museum-panel-strong {
   background: var(--surface-glass-strong);
-  border: 1px solid var(--gold-hairline);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+  border: 1px solid var(--gold-hairline-strong);
+  box-shadow:
+    inset 0 0 0 1px rgba(235, 213, 154, 0.12),
+    0 18px 46px rgba(0, 0, 0, 0.56);
 }
 
-/* Carved gold frame treatment for HTML artworks */
+/* Pixel-stepped carved gold frame treatment for HTML artworks */
 .carved-frame {
   position: relative;
   padding: 10px;
-  background: linear-gradient(135deg, #EBD59A 0%, #C6A45C 24%, #8E6E30 52%, #D4B26A 78%, #6D5220 100%);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 244, 206, 0.08) 0px,
+      rgba(255, 244, 206, 0.08) 4px,
+      transparent 4px,
+      transparent 8px
+    ),
+    linear-gradient(135deg, #EBD59A 0%, #C6A45C 24%, #8E6E30 52%, #D4B26A 78%, #6D5220 100%);
   box-shadow:
-    0 18px 40px rgba(0, 0, 0, 0.68),
-    inset 0 1px 2px rgba(255, 245, 214, 0.55),
-    inset 0 -2px 4px rgba(45, 30, 8, 0.72);
+    0 0 0 2px #513A13,
+    0 0 0 4px rgba(235, 213, 154, 0.22),
+    0 18px 42px rgba(0, 0, 0, 0.68),
+    inset 0 2px 0 rgba(255, 246, 214, 0.62),
+    inset 0 -2px 0 rgba(45, 30, 8, 0.78);
 }
 
 .carved-frame-inner {
   position: relative;
-  padding: 10px;
-  background: #EDE4CF; /* archival linen mat */
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.42);
+  padding: 9px;
+  background: #EDE4CF;
+  box-shadow:
+    inset 0 2px 0 rgba(120, 96, 50, 0.45),
+    inset 0 0 0 2px rgba(0, 0, 0, 0.25);
 }
 
 .carved-frame-lip {
   position: relative;
   background: #0B1412;
-  box-shadow: inset 0 0 0 1px rgba(130, 100, 42, 0.6), 0 1px 2px rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 0 0 2px rgba(130, 100, 42, 0.68);
   overflow: hidden;
 }
 
 .carved-frame-compact {
   position: relative;
   padding: 5px;
-  background: linear-gradient(135deg, #EBD59A 0%, #B89347 36%, #7D5E26 68%, #D9BC77 100%);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 248, 222, 0.45);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 244, 206, 0.08) 0px,
+      rgba(255, 244, 206, 0.08) 3px,
+      transparent 3px,
+      transparent 6px
+    ),
+    linear-gradient(135deg, #EBD59A 0%, #B89347 36%, #7D5E26 68%, #D9BC77 100%);
+  box-shadow:
+    0 0 0 1px #4B3510,
+    0 10px 24px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 248, 222, 0.55);
 }
 
 /* Brass plaque engraving */
@@ -169,11 +197,13 @@ select:focus-visible {
 
 .brass-plaque-plate {
   background: linear-gradient(180deg, rgba(198, 164, 92, 0.14) 0%, rgba(15, 31, 28, 0.92) 100%);
-  border: 1px solid rgba(198, 164, 92, 0.42);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(235, 213, 154, 0.16);
+  border: 1px solid rgba(198, 164, 92, 0.44);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(235, 213, 154, 0.2);
 }
 
-/* Velvet curtains (burgundy #4A1420) for habit reveal */
+/* Pixel-art burgundy velvet curtains (#4A1420) with crisp stepped pleats */
 .velvet-curtain-half {
   position: absolute;
   top: 0;
@@ -182,25 +212,30 @@ select:focus-visible {
   background:
     repeating-linear-gradient(
       90deg,
-      #3B0E18 0px,
-      #4A1420 7px,
-      #601A2A 13px,
-      #43101B 19px,
-      #2F0A12 24px
+      #340B15 0px,
+      #340B15 4px,
+      #4A1420 4px,
+      #4A1420 10px,
+      #631C2D 10px,
+      #631C2D 14px,
+      #43101B 14px,
+      #43101B 18px,
+      #2A0811 18px,
+      #2A0811 22px
     );
-  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.55);
   will-change: transform, opacity;
   z-index: 3;
 }
 
 .velvet-curtain-left {
   left: 0;
-  border-right: 1px solid rgba(235, 213, 154, 0.45);
+  border-right: 2px solid #EBD59A;
 }
 
 .velvet-curtain-right {
   right: 0;
-  border-left: 1px solid rgba(235, 213, 154, 0.45);
+  border-left: 2px solid #EBD59A;
 }
 
 .velvet-valance {
@@ -208,22 +243,89 @@ select:focus-visible {
   top: 0;
   left: 0;
   right: 0;
-  height: 10px;
+  height: 11px;
   z-index: 4;
-  background: linear-gradient(180deg, #2A0810 0%, #571726 70%, #3A0E18 100%);
-  border-bottom: 1px solid rgba(198, 164, 92, 0.55);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      #EBD59A 0px,
+      #EBD59A 4px,
+      #8E6D2F 4px,
+      #8E6D2F 8px
+    ) bottom / 100% 3px no-repeat,
+    linear-gradient(180deg, #2A0810 0%, #5A1828 70%, #3A0E18 100%);
   pointer-events: none;
+}
+
+/* Holographic gold scan line sweep on reveal */
+@keyframes holoScanSweep {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(420%);
+    opacity: 0;
+  }
+}
+
+.holo-scan-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 26%;
+  pointer-events: none;
+  z-index: 6;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(235, 213, 154, 0.22) 38%,
+    rgba(255, 245, 200, 0.92) 50%,
+    rgba(198, 164, 92, 0.25) 62%,
+    transparent 100%
+  );
+  animation: holoScanSweep 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Glowing luxury gold progress bar */
+@keyframes progressShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.gold-progress-fill {
+  background: linear-gradient(
+    90deg,
+    #8F6D2E 0%,
+    #C6A45C 30%,
+    #FFF2C6 50%,
+    #C6A45C 70%,
+    #8F6D2E 100%
+  );
+  background-size: 220% 100%;
+  box-shadow: 0 0 12px rgba(235, 213, 154, 0.45);
+  animation: progressShimmer 3.8s linear infinite;
 }
 
 /* Aged archival notebook paper lines */
 .archive-textarea {
-  background-color: rgba(7, 17, 15, 0.45);
+  background-color: rgba(7, 17, 15, 0.48);
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0px,
     transparent 35px,
-    rgba(198, 164, 92, 0.16) 35px,
-    rgba(198, 164, 92, 0.16) 36px
+    rgba(198, 164, 92, 0.18) 35px,
+    rgba(198, 164, 92, 0.18) 36px
   );
   line-height: 36px;
 }
@@ -239,11 +341,11 @@ select:focus-visible {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(198, 164, 92, 0.35);
+  background: rgba(198, 164, 92, 0.4);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(235, 213, 154, 0.58);
+  background: rgba(235, 213, 154, 0.65);
 }
 
 /* Date picker dark scheme polish */
@@ -252,14 +354,36 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   cursor: pointer;
 }
 
-/* Luxury button micro-interaction */
+/* Luxury button micro-interaction with subtle diagonal gold shimmer on hover */
 .gold-btn {
+  position: relative;
+  overflow: hidden;
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease, background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+.gold-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 245, 206, 0.22) 50%,
+    transparent 80%
+  );
+  transform: translateX(-120%);
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gold-btn:hover:not(:disabled)::after {
+  transform: translateX(120%);
 }
 
 .gold-btn:hover:not(:disabled) {
   transform: translateY(-1px);
   border-color: var(--gold-light);
+  box-shadow: 0 6px 18px rgba(235, 213, 154, 0.14);
 }
 
 .gold-btn:active:not(:disabled) {

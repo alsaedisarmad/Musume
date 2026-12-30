@@ -1,10 +1,12 @@
 import * as THREE from 'three';
+import { createPixelPaintingMaterial } from './pixelShaders';
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
   return [canvas, ctx];
 }
 
@@ -13,14 +15,21 @@ function finalizeTexture(
   isColor: boolean,
   anisotropy: number,
   repeatX = 1,
-  repeatY = 1
+  repeatY = 1,
+  pixelated = true
 ): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
-  tex.anisotropy = Math.max(1, Math.min(8, anisotropy));
+  if (pixelated) {
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.anisotropy = Math.max(1, Math.min(4, anisotropy));
+  } else {
+    tex.anisotropy = Math.max(1, Math.min(8, anisotropy));
+  }
   tex.needsUpdate = true;
   return tex;
 }
@@ -37,237 +46,186 @@ export interface ProceduralTextureSet {
   dustSprite: THREE.CanvasTexture;
   contactShadow: THREE.CanvasTexture;
   courtyardTileMap: THREE.CanvasTexture;
+  courtyardRough: THREE.CanvasTexture;
   dispose: () => void;
 }
 
 export function createProceduralTextures(maxAnisotropy: number): ProceduralTextureSet {
-  // 1. Dark Emerald-Obsidian Veined Marble Floor + Brass Inlay Grid
-  const [mCan, mCtx] = makeCanvas(512, 512);
-  const [mrCan, mrCtx] = makeCanvas(512, 512);
-  mCtx.fillStyle = '#091512';
-  mCtx.fillRect(0, 0, 512, 512);
-  mrCtx.fillStyle = '#383838'; // glossy polished marble
-  mrCtx.fillRect(0, 0, 512, 512);
-
-  // Subtle tile base variation
-  for (let row = 0; row < 2; row++) {
-    for (let col = 0; col < 2; col++) {
-      const x = col * 256;
-      const y = row * 256;
-      const g = mCtx.createLinearGradient(x, y, x + 256, y + 256);
-      if ((row + col) % 2 === 0) {
-        g.addColorStop(0, '#0C1C18');
-        g.addColorStop(0.5, '#071210');
-        g.addColorStop(1, '#0E201C');
-      } else {
-        g.addColorStop(0, '#081412');
-        g.addColorStop(0.5, '#0D1E1A');
-        g.addColorStop(1, '#091614');
-      }
-      mCtx.fillStyle = g;
-      mCtx.fillRect(x, y, 256, 256);
-    }
-  }
-
-  // Deterministic marble veins
   let seed = 4207;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  for (let i = 0; i < 42; i++) {
-    let x = rand() * 512;
-    let y = rand() * 512;
-    const isGoldVein = i % 5 === 0;
-    mCtx.strokeStyle = isGoldVein
-      ? `rgba(198, 164, 92, ${0.08 + rand() * 0.12})`
-      : `rgba(169, 185, 174, ${0.04 + rand() * 0.08})`;
-    mCtx.lineWidth = isGoldVein ? 0.9 + rand() * 1.1 : 0.7 + rand() * 1.8;
-    mrCtx.strokeStyle = 'rgba(130, 130, 130, 0.35)';
-    mrCtx.lineWidth = mCtx.lineWidth + 1;
 
-    mCtx.beginPath();
-    mrCtx.beginPath();
-    mCtx.moveTo(x, y);
-    mrCtx.moveTo(x, y);
-    for (let s = 0; s < 14; s++) {
-      x += (rand() - 0.35) * 42;
-      y += (rand() - 0.5) * 38;
-      mCtx.lineTo(x, y);
-      mrCtx.lineTo(x, y);
+  // 1. HD-2D Pixel Emerald Marble Floor + Wet Specular Puddles + Brass Inlay
+  const [mCan, mCtx] = makeCanvas(128, 128);
+  const [mrCan, mrCtx] = makeCanvas(128, 128);
+  mCtx.fillStyle = '#091512';
+  mCtx.fillRect(0, 0, 128, 128);
+  mrCtx.fillStyle = '#363636'; // wet reflective marble
+  mrCtx.fillRect(0, 0, 128, 128);
+
+  const tiles = 4;
+  const ts = 128 / tiles;
+  for (let r = 0; r < tiles; r++) {
+    for (let c = 0; c < tiles; c++) {
+      const dark = (r + c) % 2 === 0;
+      mCtx.fillStyle = dark ? '#0A1915' : '#0E211C';
+      mCtx.fillRect(c * ts, r * ts, ts, ts);
+      // Pixel marble flecks
+      for (let i = 0; i < 22; i++) {
+        const px = c * ts + Math.floor(rand() * ts);
+        const py = r * ts + Math.floor(rand() * ts);
+        mCtx.fillStyle =
+          i % 7 === 0
+            ? 'rgba(198,164,92,0.28)'
+            : i % 2 === 0
+            ? 'rgba(20,46,38,0.65)'
+            : 'rgba(6,16,13,0.6)';
+        mCtx.fillRect(px, py, 2, 1);
+      }
+      // Subtle pixel wet mirror sheen inside alternating tiles
+      mrCtx.fillStyle = dark ? '#242424' : '#404040';
+      mrCtx.fillRect(c * ts + 2, r * ts + 2, ts - 4, ts - 4);
+      // Brass hairline border
+      mCtx.strokeStyle = 'rgba(214,180,104,0.44)';
+      mCtx.lineWidth = 1;
+      mCtx.strokeRect(c * ts + 0.5, r * ts + 0.5, ts - 1, ts - 1);
+      mrCtx.strokeStyle = '#7C7C7C';
+      mrCtx.strokeRect(c * ts + 0.5, r * ts + 0.5, ts - 1, ts - 1);
     }
-    mCtx.stroke();
-    mrCtx.stroke();
   }
+  const marbleMap = finalizeTexture(mCan, true, maxAnisotropy, 5, 4, true);
+  const marbleRough = finalizeTexture(mrCan, false, maxAnisotropy, 5, 4, true);
 
-  // Brass tile inlay lines
-  mCtx.strokeStyle = 'rgba(198, 164, 92, 0.34)';
-  mCtx.lineWidth = 2;
-  mCtx.strokeRect(1, 1, 254, 254);
-  mCtx.strokeRect(257, 1, 254, 254);
-  mCtx.strokeRect(1, 257, 254, 254);
-  mCtx.strokeRect(257, 257, 254, 254);
-
-  mrCtx.strokeStyle = '#707070';
-  mrCtx.lineWidth = 2;
-  mrCtx.strokeRect(1, 1, 254, 254);
-  mrCtx.strokeRect(257, 1, 254, 254);
-  mrCtx.strokeRect(1, 257, 254, 254);
-  mrCtx.strokeRect(257, 257, 254, 254);
-
-  const marbleMap = finalizeTexture(mCan, true, maxAnisotropy, 5, 4);
-  const marbleRough = finalizeTexture(mrCan, false, maxAnisotropy, 5, 4);
-
-  // 2. Museum Back Wall Boiserie Plaster
-  const [wCan, wCtx] = makeCanvas(512, 512);
-  const [wbCan, wbCtx] = makeCanvas(512, 512);
-  const wg = wCtx.createLinearGradient(0, 0, 0, 512);
-  wg.addColorStop(0, '#091613');
-  wg.addColorStop(0.55, '#0F221E');
-  wg.addColorStop(1, '#081310');
-  wCtx.fillStyle = wg;
-  wCtx.fillRect(0, 0, 512, 512);
+  // 2. Pixel-Art Emerald Boiserie Back Wall
+  const [wCan, wCtx] = makeCanvas(128, 128);
+  const [wbCan, wbCtx] = makeCanvas(128, 128);
+  wCtx.fillStyle = '#0D1E1A';
+  wCtx.fillRect(0, 0, 128, 128);
   wbCtx.fillStyle = '#808080';
-  wbCtx.fillRect(0, 0, 512, 512);
+  wbCtx.fillRect(0, 0, 128, 128);
 
-  // Subtle Venetian plaster texture
-  for (let i = 0; i < 600; i++) {
-    const px = rand() * 512;
-    const py = rand() * 512;
-    const rad = 8 + rand() * 28;
-    const alpha = 0.015 + rand() * 0.025;
-    wCtx.fillStyle = rand() > 0.5 ? `rgba(243,233,210,${alpha})` : `rgba(0,0,0,${alpha * 1.4})`;
-    wCtx.beginPath();
-    wCtx.arc(px, py, rad, 0, Math.PI * 2);
-    wCtx.fill();
-  }
-
-  // Boiserie panel moulding lines
-  const drawPanel = (x: number, y: number, w: number, h: number) => {
-    wCtx.strokeStyle = 'rgba(198, 164, 92, 0.22)';
-    wCtx.lineWidth = 2;
-    wCtx.strokeRect(x, y, w, h);
-    wCtx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
-    wCtx.lineWidth = 3;
-    wCtx.strokeRect(x + 6, y + 6, w - 12, h - 12);
-
-    wbCtx.strokeStyle = '#C8C8C8';
-    wbCtx.lineWidth = 4;
-    wbCtx.strokeRect(x, y, w, h);
-    wbCtx.strokeStyle = '#404040';
-    wbCtx.lineWidth = 3;
-    wbCtx.strokeRect(x + 6, y + 6, w - 12, h - 12);
-  };
-  drawPanel(28, 36, 200, 320);
-  drawPanel(284, 36, 200, 320);
-  drawPanel(28, 392, 200, 92);
-  drawPanel(284, 392, 200, 92);
-  // Chair rail
-  wCtx.fillStyle = '#182E29';
-  wCtx.fillRect(0, 370, 512, 10);
-  wCtx.fillStyle = 'rgba(198,164,92,0.35)';
-  wCtx.fillRect(0, 370, 512, 1.5);
-  wbCtx.fillStyle = '#D8D8D8';
-  wbCtx.fillRect(0, 370, 512, 10);
-
-  const wallMap = finalizeTexture(wCan, true, maxAnisotropy, 3, 1);
-  const wallBump = finalizeTexture(wbCan, false, maxAnisotropy, 3, 1);
-
-  // 3. Fluted Marble Column
-  const [cCan, cCtx] = makeCanvas(256, 512);
-  const cg = cCtx.createLinearGradient(0, 0, 256, 0);
-  for (let i = 0; i < 12; i++) {
-    const t0 = i / 12;
-    const t1 = (i + 0.5) / 12;
-    const t2 = (i + 1) / 12;
-    cg.addColorStop(t0, '#1C2E29');
-    cg.addColorStop(t1, '#2D413B');
-    cg.addColorStop(Math.min(1, t2 - 0.002), '#13221E');
-  }
-  cCtx.fillStyle = cg;
-  cCtx.fillRect(0, 0, 256, 512);
-  for (let i = 0; i < 18; i++) {
-    cCtx.strokeStyle = `rgba(235, 213, 154, ${0.04 + rand() * 0.06})`;
-    cCtx.lineWidth = 1;
-    cCtx.beginPath();
-    let vx = rand() * 256;
-    cCtx.moveTo(vx, 0);
-    for (let vy = 0; vy <= 512; vy += 64) {
-      vx += (rand() - 0.5) * 20;
-      cCtx.lineTo(vx, vy);
+  // Stepped pixel plaster grain
+  for (let y = 0; y < 128; y += 2) {
+    for (let x = 0; x < 128; x += 2) {
+      const a = rand() > 0.5 ? 0.04 : 0.03;
+      wCtx.fillStyle = rand() > 0.5 ? `rgba(243,233,210,${a})` : `rgba(0,0,0,${a * 1.4})`;
+      wCtx.fillRect(x, y, 2, 2);
     }
-    cCtx.stroke();
   }
-  const columnMap = finalizeTexture(cCan, true, maxAnisotropy, 1, 1);
+  const drawPixelPanel = (x: number, y: number, w: number, h: number) => {
+    wCtx.strokeStyle = 'rgba(210,174,98,0.34)';
+    wCtx.lineWidth = 1;
+    wCtx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    wCtx.strokeStyle = 'rgba(4,10,8,0.75)';
+    wCtx.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5);
+    wbCtx.strokeStyle = '#C8C8C8';
+    wbCtx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  };
+  drawPixelPanel(8, 10, 48, 76);
+  drawPixelPanel(72, 10, 48, 76);
+  drawPixelPanel(8, 96, 48, 24);
+  drawPixelPanel(72, 96, 48, 24);
+  wCtx.fillStyle = '#182F29';
+  wCtx.fillRect(0, 90, 128, 3);
+  wCtx.fillStyle = 'rgba(235,213,154,0.45)';
+  wCtx.fillRect(0, 90, 128, 1);
 
-  // 4. Brushed Antique Gold Frame Texture
-  const [gCan, gCtx] = makeCanvas(256, 256);
-  const [grCan, grCtx] = makeCanvas(256, 256);
-  const gg = gCtx.createLinearGradient(0, 0, 256, 256);
-  gg.addColorStop(0, '#EBD59A');
-  gg.addColorStop(0.35, '#C6A45C');
-  gg.addColorStop(0.68, '#8E6D2F');
-  gg.addColorStop(1, '#DFC178');
-  gCtx.fillStyle = gg;
-  gCtx.fillRect(0, 0, 256, 256);
-  grCtx.fillStyle = '#4A4A4A';
-  grCtx.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 256; y += 2) {
-    const a = 0.03 + rand() * 0.07;
-    gCtx.fillStyle = rand() > 0.5 ? `rgba(255,248,218,${a})` : `rgba(54,36,8,${a})`;
-    gCtx.fillRect(0, y, 256, 1);
-    const rVal = Math.floor(55 + rand() * 65);
-    grCtx.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
-    grCtx.fillRect(0, y, 256, 1);
+  const wallMap = finalizeTexture(wCan, true, maxAnisotropy, 3, 1, true);
+  const wallBump = finalizeTexture(wbCan, false, maxAnisotropy, 3, 1, true);
+
+  // 3. Pixel-Art Fluted Column Texture
+  const [cCan, cCtx] = makeCanvas(64, 128);
+  for (let i = 0; i < 8; i++) {
+    const x = i * 8;
+    cCtx.fillStyle = '#172823';
+    cCtx.fillRect(x, 0, 2, 128);
+    cCtx.fillStyle = '#2B423B';
+    cCtx.fillRect(x + 2, 0, 4, 128);
+    cCtx.fillStyle = '#101D1A';
+    cCtx.fillRect(x + 6, 0, 2, 128);
   }
-  const goldMap = finalizeTexture(gCan, true, maxAnisotropy, 1, 1);
-  const goldRough = finalizeTexture(grCan, false, maxAnisotropy, 1, 1);
-
-  // 5. Archival Linen Mat Texture
-  const [lCan, lCtx] = makeCanvas(256, 256);
-  lCtx.fillStyle = '#E8DEC7';
-  lCtx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 256; i += 3) {
-    lCtx.fillStyle = i % 6 === 0 ? 'rgba(130, 114, 84, 0.08)' : 'rgba(255, 252, 240, 0.09)';
-    lCtx.fillRect(0, i, 256, 1);
-    lCtx.fillRect(i, 0, 1, 256);
+  for (let i = 0; i < 20; i++) {
+    cCtx.fillStyle = 'rgba(235,213,154,0.16)';
+    cCtx.fillRect(Math.floor(rand() * 64), Math.floor(rand() * 128), 2, 4);
   }
-  const linenMap = finalizeTexture(lCan, true, maxAnisotropy, 2, 2);
+  const columnMap = finalizeTexture(cCan, true, maxAnisotropy, 1, 1, true);
 
-  // 6. Gold Dust Particle Sprite
-  const [dCan, dCtx] = makeCanvas(64, 64);
-  const dg = dCtx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  dg.addColorStop(0, 'rgba(255, 243, 200, 1)');
-  dg.addColorStop(0.28, 'rgba(235, 205, 130, 0.72)');
-  dg.addColorStop(0.65, 'rgba(198, 164, 92, 0.18)');
-  dg.addColorStop(1, 'rgba(198, 164, 92, 0)');
-  dCtx.fillStyle = dg;
-  dCtx.fillRect(0, 0, 64, 64);
+  // 4. Pixel-Art Carved Gold Texture
+  const [gCan, gCtx] = makeCanvas(64, 64);
+  const [grCan, grCtx] = makeCanvas(64, 64);
+  const gPalette = ['#EBD59A', '#D5B56E', '#C6A45C', '#9E7B34', '#7C5D22'];
+  for (let y = 0; y < 64; y += 2) {
+    for (let x = 0; x < 64; x += 2) {
+      const band = Math.floor(((x + y) / 128) * 5) % gPalette.length;
+      const shift = rand() > 0.72 ? 1 : 0;
+      gCtx.fillStyle = gPalette[Math.min(gPalette.length - 1, band + shift)];
+      gCtx.fillRect(x, y, 2, 2);
+      const rVal = 48 + Math.floor(rand() * 52);
+      grCtx.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
+      grCtx.fillRect(x, y, 2, 2);
+    }
+  }
+  const goldMap = finalizeTexture(gCan, true, maxAnisotropy, 1, 1, true);
+  const goldRough = finalizeTexture(grCan, false, maxAnisotropy, 1, 1, true);
+
+  // 5. Pixel Linen Mat
+  const [lCan, lCtx] = makeCanvas(64, 64);
+  lCtx.fillStyle = '#EAE0C9';
+  lCtx.fillRect(0, 0, 64, 64);
+  for (let i = 0; i < 64; i += 2) {
+    lCtx.fillStyle = i % 4 === 0 ? 'rgba(130,114,84,0.12)' : 'rgba(255,252,240,0.14)';
+    lCtx.fillRect(0, i, 64, 1);
+    lCtx.fillRect(i, 0, 1, 64);
+  }
+  const linenMap = finalizeTexture(lCan, true, maxAnisotropy, 2, 2, true);
+
+  // 6. Pixel Diamond Gold Dust Sprite
+  const [dCan, dCtx] = makeCanvas(16, 16);
+  dCtx.fillStyle = 'rgba(255,244,200,1)';
+  dCtx.fillRect(7, 7, 2, 2);
+  dCtx.fillStyle = 'rgba(235,213,154,0.75)';
+  dCtx.fillRect(6, 7, 4, 2);
+  dCtx.fillRect(7, 6, 2, 4);
+  dCtx.fillStyle = 'rgba(198,164,92,0.35)';
+  dCtx.fillRect(5, 7, 6, 2);
+  dCtx.fillRect(7, 5, 2, 6);
   const dustSprite = new THREE.CanvasTexture(dCan);
   dustSprite.colorSpace = THREE.SRGBColorSpace;
+  dustSprite.magFilter = THREE.NearestFilter;
 
   // 7. Radial Contact Shadow
-  const [sCan, sCtx] = makeCanvas(128, 128);
-  const sg = sCtx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  const [sCan, sCtx] = makeCanvas(64, 64);
+  const sg = sCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
   sg.addColorStop(0, 'rgba(0, 0, 0, 0.72)');
   sg.addColorStop(0.55, 'rgba(0, 0, 0, 0.28)');
   sg.addColorStop(1, 'rgba(0, 0, 0, 0)');
   sCtx.fillStyle = sg;
-  sCtx.fillRect(0, 0, 128, 128);
+  sCtx.fillRect(0, 0, 64, 64);
   const contactShadow = new THREE.CanvasTexture(sCan);
 
-  // 8. Courtyard Parisian Stone Tiles
-  const [tCan, tCtx] = makeCanvas(512, 512);
-  tCtx.fillStyle = '#36322D';
-  tCtx.fillRect(0, 0, 512, 512);
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
-      const shade = 44 + Math.floor(rand() * 20);
-      tCtx.fillStyle = `rgb(${shade + 8}, ${shade + 4}, ${shade - 2})`;
-      tCtx.fillRect(c * 64 + 1, r * 64 + 1, 62, 62);
+  // 8. Courtyard Parisian Pixel Cobblestones + Wet Reflective Puddles
+  const [tCan, tCtx] = makeCanvas(128, 128);
+  const [trCan, trCtx] = makeCanvas(128, 128);
+  tCtx.fillStyle = '#33302A';
+  tCtx.fillRect(0, 0, 128, 128);
+  trCtx.fillStyle = '#9A9A9A';
+  trCtx.fillRect(0, 0, 128, 128);
+  for (let r = 0; r < 16; r++) {
+    const off = (r % 2) * 4;
+    for (let c = -1; c < 17; c++) {
+      const shade = 48 + Math.floor(rand() * 24);
+      tCtx.fillStyle = `rgb(${shade + 8}, ${shade + 4}, ${shade - 1})`;
+      tCtx.fillRect(c * 8 + off + 1, r * 8 + 1, 7, 7);
+      // Random glossy rain-kissed cobbles for wet courtyard reflection feel
+      const wet = rand() > 0.62;
+      trCtx.fillStyle = wet ? '#2A2A2A' : '#8A8A8A';
+      trCtx.fillRect(c * 8 + off + 1, r * 8 + 1, 7, 7);
     }
   }
-  const courtyardTileMap = finalizeTexture(tCan, true, maxAnisotropy, 6, 4);
+  const courtyardTileMap = finalizeTexture(tCan, true, maxAnisotropy, 6, 4, true);
+  const courtyardRough = finalizeTexture(trCan, false, maxAnisotropy, 6, 4, true);
 
   return {
     marbleMap,
@@ -281,6 +239,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     dustSprite,
     contactShadow,
     courtyardTileMap,
+    courtyardRough,
     dispose: () => {
       marbleMap.dispose();
       marbleRough.dispose();
@@ -293,23 +252,25 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
       dustSprite.dispose();
       contactShadow.dispose();
       courtyardTileMap.dispose();
+      courtyardRough.dispose();
     },
   };
 }
 
 /**
- * Generates an engraved brass plaque CanvasTexture for a painting inside the 3D museum.
+ * Generates an engraved brass plaque CanvasTexture (keeps Arabic text crisp & smooth!).
  */
 export function createBrassPlaqueTexture(title: string, subtitle: string): THREE.CanvasTexture {
   const [canvas, ctx] = makeCanvas(512, 120);
+  ctx.imageSmoothingEnabled = true;
   const g = ctx.createLinearGradient(0, 0, 0, 120);
-  g.addColorStop(0, '#DFC078');
+  g.addColorStop(0, '#E8CB83');
   g.addColorStop(0.5, '#BA9548');
-  g.addColorStop(1, '#8A6A2B');
+  g.addColorStop(1, '#846428');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 120);
 
-  ctx.strokeStyle = 'rgba(42, 28, 6, 0.55)';
+  ctx.strokeStyle = 'rgba(42, 28, 6, 0.58)';
   ctx.lineWidth = 4;
   ctx.strokeRect(8, 8, 496, 104);
 
@@ -330,33 +291,35 @@ export function createBrassPlaqueTexture(title: string, subtitle: string): THREE
 }
 
 /**
- * Generates the Louvre Café sign texture.
+ * Generates a crisp pixel-styled Louvre Café sign texture.
  */
 export function createCafeSignTexture(): THREE.CanvasTexture {
-  const [canvas, ctx] = makeCanvas(512, 96);
-  ctx.fillStyle = '#122620';
-  ctx.fillRect(0, 0, 512, 96);
-  ctx.strokeStyle = '#C6A45C';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(8, 8, 496, 80);
-  ctx.fillStyle = '#EBD59A';
+  const [canvas, ctx] = makeCanvas(256, 48);
+  ctx.fillStyle = '#112620';
+  ctx.fillRect(0, 0, 256, 48);
+  ctx.strokeStyle = '#EBD59A';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(3, 3, 250, 42);
+  ctx.fillStyle = '#F3E9D2';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = 'bold 34px Georgia, serif';
-  ctx.fillText('CAFÉ DU LOUVRE', 256, 50);
+  ctx.font = 'bold 20px Georgia, serif';
+  ctx.fillText('CAFÉ DU LOUVRE', 128, 25);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter;
   return tex;
 }
 
 /**
- * Builds an additive volumetric light cone ShaderMaterial.
+ * Builds an additive volumetric light cone ShaderMaterial (with subtle pixel beam dithering).
  */
 export function createSpotlightConeMaterial(colorHex: number, opacity = 0.14): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       uColor: { value: new THREE.Color(colorHex) },
       uOpacity: { value: opacity },
+      uTime: { value: 0 },
     },
     vertexShader: `
       varying vec2 vUv;
@@ -373,14 +336,16 @@ export function createSpotlightConeMaterial(colorHex: number, opacity = 0.14): T
     fragmentShader: `
       uniform vec3 uColor;
       uniform float uOpacity;
+      uniform float uTime;
       varying vec2 vUv;
       varying vec3 vNormal;
       varying vec3 vViewDir;
       void main() {
         float vertical = smoothstep(0.0, 0.85, vUv.y) * smoothstep(1.0, 0.82, vUv.y);
-        float edge = pow(abs(dot(vNormal, vViewDir)), 1.6);
-        float alpha = vertical * edge * uOpacity;
-        gl_FragColor = vec4(uColor, alpha);
+        float edge = pow(abs(dot(vNormal, vViewDir)), 1.65);
+        float shimmer = 0.9 + 0.1 * sin(vUv.x * 24.0 + uTime * 0.45);
+        float alpha = vertical * edge * uOpacity * shimmer;
+        gl_FragColor = vec4(uColor * 1.15, alpha);
       }
     `,
     transparent: true,
@@ -391,7 +356,8 @@ export function createSpotlightConeMaterial(colorHex: number, opacity = 0.14): T
 }
 
 /**
- * Builds a carved PBR gold frame assembly around an artwork texture with linen mat, glass pane & brass plaque.
+ * Builds a carved HD-2D voxel gold frame with stepped corner bosses, pixel linen mat,
+ * runtime pixel-art shader painting (192-256px nearest-neighbor + light dithering), and brass plaque.
  */
 export function createFramedArtwork(opts: {
   width: number;
@@ -404,33 +370,34 @@ export function createFramedArtwork(opts: {
 }): {
   group: THREE.Group;
   artMesh: THREE.Mesh;
-  artMaterial: THREE.MeshStandardMaterial;
+  artMaterial: THREE.ShaderMaterial;
   plaqueMaterial: THREE.MeshStandardMaterial;
+  setTexture: (tex: THREE.Texture) => void;
   dispose: () => void;
 } {
   const { width, height, textures, artTexture, title, subtitle, isSoftwareGl } = opts;
   const group = new THREE.Group();
 
   const matBorder = Math.min(width, height) * 0.085;
-  const innerW = width;
-  const innerH = height;
-  const matW = innerW + matBorder * 2;
-  const matH = innerH + matBorder * 2;
+  const matW = width + matBorder * 2;
+  const matH = height + matBorder * 2;
   const frameThickness = Math.max(0.11, Math.min(width, height) * 0.08);
-  const frameDepth = 0.14;
+  const frameDepth = 0.15;
 
   const goldMat = new THREE.MeshStandardMaterial({
     map: textures.goldMap,
     roughnessMap: textures.goldRough,
-    color: 0xe8cc8a,
+    color: 0xf0d28b,
     metalness: 0.92,
-    roughness: 0.28,
+    roughness: 0.26,
+    emissive: 0x3b2a08,
+    emissiveIntensity: 0.24,
   });
 
   const darkGoldMat = new THREE.MeshStandardMaterial({
     color: 0x8b6a2c,
     metalness: 0.88,
-    roughness: 0.38,
+    roughness: 0.36,
   });
 
   const matBoardMat = new THREE.MeshStandardMaterial({
@@ -440,32 +407,39 @@ export function createFramedArtwork(opts: {
     metalness: 0.0,
   });
 
-  // Back shadow card
-  const shadowGeo = new THREE.PlaneGeometry(matW + frameThickness * 2.7, matH + frameThickness * 2.7);
   const shadowMat = new THREE.MeshBasicMaterial({
     map: textures.contactShadow,
     transparent: true,
     opacity: 0.65,
     depthWrite: false,
   });
-  const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+  const shadowMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(matW + frameThickness * 2.7, matH + frameThickness * 2.7),
+    shadowMat
+  );
   shadowMesh.position.set(0.08, -0.1, -0.04);
   group.add(shadowMesh);
 
-  // Outer carved frame rails (4 beveled bars)
+  // Outer stepped voxel gold frame bars
   const totalW = matW + frameThickness * 2;
   const totalH = matH + frameThickness * 2;
   const topBar = new THREE.Mesh(new THREE.BoxGeometry(totalW, frameThickness, frameDepth), goldMat);
   topBar.position.set(0, (matH + frameThickness) / 2, frameDepth / 2);
-  topBar.castShadow = !isSoftwareGl;
   const bottomBar = topBar.clone();
   bottomBar.position.y = -(matH + frameThickness) / 2;
 
   const leftBar = new THREE.Mesh(new THREE.BoxGeometry(frameThickness, matH, frameDepth), goldMat);
   leftBar.position.set(-(matW + frameThickness) / 2, 0, frameDepth / 2);
-  leftBar.castShadow = !isSoftwareGl;
   const rightBar = leftBar.clone();
   rightBar.position.x = (matW + frameThickness) / 2;
+
+  // Voxel corner bosses
+  const bossGeo = new THREE.BoxGeometry(frameThickness * 1.28, frameThickness * 1.28, frameDepth + 0.05);
+  for (const [bx, by] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+    const boss = new THREE.Mesh(bossGeo, darkGoldMat);
+    boss.position.set(bx * ((matW + frameThickness) / 2), by * ((matH + frameThickness) / 2), frameDepth / 2 + 0.01);
+    group.add(boss);
+  }
 
   // Inner stepped gold bevel lip
   const lipT = frameThickness * 0.28;
@@ -483,48 +457,47 @@ export function createFramedArtwork(opts: {
   // Linen mat backing
   const matMesh = new THREE.Mesh(new THREE.PlaneGeometry(matW, matH), matBoardMat);
   matMesh.position.z = 0.04;
-  matMesh.receiveShadow = !isSoftwareGl;
   group.add(matMesh);
 
-  // Artwork plane (kept flat and crisp, zero ghosting or recoloring)
-  const artMaterial = new THREE.MeshStandardMaterial({
+  // Runtime HD-2D Pixel Shader artwork plane (192-256px nearest-neighbor + light dithering)
+  const artMaterial = createPixelPaintingMaterial({
     map: artTexture || null,
-    color: artTexture ? 0xffffff : 0x162420,
-    roughness: 0.72,
-    metalness: 0.0,
+    gridCols: isSoftwareGl ? 192 : 224,
+    gridRows: isSoftwareGl ? 192 : 224,
+    ditherStrength: 0.022,
+    pixelMix: 1.0,
   });
-  const artMesh = new THREE.Mesh(new THREE.PlaneGeometry(innerW, innerH), artMaterial);
+  const artMesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), artMaterial);
   artMesh.position.z = 0.062;
   group.add(artMesh);
 
-  // Subtle museum anti-reflective glass pane
-  const glassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff,
-    roughness: 0.08,
-    metalness: 0.0,
-    transparent: true,
-    opacity: isSoftwareGl ? 0.06 : 0.09,
-    clearcoat: 0.9,
-    clearcoatRoughness: 0.12,
-    depthWrite: false,
-  });
-  const glassMesh = new THREE.Mesh(new THREE.PlaneGeometry(matW - 0.02, matH - 0.02), glassMat);
-  glassMesh.position.z = 0.11;
-  glassMesh.renderOrder = 2;
-  group.add(glassMesh);
-
-  // Engraved brass plaque below frame
+  // Subtle brass plaque below frame
   const plaqueTex = createBrassPlaqueTexture(title, subtitle);
   const plaqueMaterial = new THREE.MeshStandardMaterial({
     map: plaqueTex,
-    metalness: 0.78,
-    roughness: 0.32,
+    metalness: 0.82,
+    roughness: 0.3,
   });
-  const plaqueW = Math.min(totalW * 0.76, 1.55);
+  const plaqueW = Math.min(totalW * 0.78, 1.58);
   const plaqueH = plaqueW * 0.23;
   const plaque = new THREE.Mesh(new THREE.BoxGeometry(plaqueW, plaqueH, 0.04), plaqueMaterial);
   plaque.position.set(0, -totalH / 2 - plaqueH * 0.85, 0.04);
   group.add(plaque);
+
+  const setTexture = (tex: THREE.Texture) => {
+    const img = tex.image as { width?: number; height?: number } | undefined;
+    const iw = img?.width || 1;
+    const ih = img?.height || 1;
+    const targetGrid = isSoftwareGl ? 192 : 224;
+    if (iw >= ih) {
+      artMaterial.uniforms.uGrid.value.set(targetGrid, Math.round((targetGrid * ih) / iw));
+    } else {
+      artMaterial.uniforms.uGrid.value.set(Math.round((targetGrid * iw) / ih), targetGrid);
+    }
+    artMaterial.uniforms.uMap.value = tex;
+    artMaterial.uniforms.uHasMap.value = 1;
+    artMaterial.needsUpdate = true;
+  };
 
   const dispose = () => {
     plaqueTex.dispose();
@@ -534,7 +507,6 @@ export function createFramedArtwork(opts: {
     matBoardMat.dispose();
     shadowMat.dispose();
     artMaterial.dispose();
-    glassMat.dispose();
     group.traverse((obj) => {
       if ((obj as THREE.Mesh).geometry) {
         (obj as THREE.Mesh).geometry.dispose();
@@ -542,5 +514,5 @@ export function createFramedArtwork(opts: {
     });
   };
 
-  return { group, artMesh, artMaterial, plaqueMaterial, dispose };
+  return { group, artMesh, artMaterial, plaqueMaterial, setTexture, dispose };
 }

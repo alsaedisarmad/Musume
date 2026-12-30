@@ -15,6 +15,8 @@ export interface MuseumCanvasHandle {
   setIntroLightLevel: (level: number) => void;
   setIntroDolly: (progress: number) => void;
   setLouvreWindowEl: (el: HTMLElement | null) => void;
+  setReliefWindowEl: (el: HTMLElement | null) => void;
+  setReliefTilt: (tx: number, ty: number) => void;
   triggerGoldBurst: () => void;
 }
 
@@ -32,6 +34,8 @@ export const MuseumCanvas = memo(
       setIntroLightLevel: (level) => controllerRef.current?.setIntroLightLevel(level),
       setIntroDolly: (progress) => controllerRef.current?.setIntroDolly(progress),
       setLouvreWindowEl: (el) => controllerRef.current?.setLouvreWindowEl(el),
+      setReliefWindowEl: (el) => controllerRef.current?.setReliefWindowEl(el),
+      setReliefTilt: (tx, ty) => controllerRef.current?.setReliefTilt(tx, ty),
       triggerGoldBurst: () => controllerRef.current?.triggerGoldBurst(),
     }));
 

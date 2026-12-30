@@ -17,7 +17,6 @@ import {
   ArtWork,
   GoalItem,
   HabitItem,
-  imgPath,
   MOOD_LABELS,
   MONTHS,
   MuseumState,
@@ -47,6 +46,7 @@ import { OpeningCurtain } from './components/OpeningCurtain';
 import { YearHalls } from './components/YearHalls';
 import { GoalsView } from './components/GoalsView';
 import { JournalView } from './components/JournalView';
+import { PixelPainting } from './components/PixelPainting';
 
 const NAV_ITEMS: Array<{ id: TabId; label: string; mobileLabel: string }> = [
   { id: 'today', label: 'جولة اليوم', mobileLabel: 'اليوم' },
@@ -99,6 +99,7 @@ export default function App() {
 
   const canvasRef = useRef<MuseumCanvasHandle | null>(null);
   const louvreWindowNodeRef = useRef<HTMLElement | null>(null);
+  const reliefWindowNodeRef = useRef<HTMLDivElement | null>(null);
   const pageContainerRef = useRef<HTMLDivElement | null>(null);
   const toastTimerRef = useRef<number | undefined>(undefined);
 
@@ -107,11 +108,18 @@ export default function App() {
     canvasRef.current?.setLouvreWindowEl(node);
   }, []);
 
+  const attachReliefWindow = useCallback((node: HTMLDivElement | null) => {
+    reliefWindowNodeRef.current = node;
+    canvasRef.current?.setReliefWindowEl(node);
+  }, []);
+
   useEffect(() => {
     if (tab === 'today') {
       canvasRef.current?.setLouvreWindowEl(louvreWindowNodeRef.current);
+      canvasRef.current?.setReliefWindowEl(reliefWindowNodeRef.current);
     } else {
       canvasRef.current?.setLouvreWindowEl(null);
+      canvasRef.current?.setReliefWindowEl(null);
     }
   }, [tab]);
 
@@ -572,21 +580,37 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setModal({ type: 'art', art: featuredArt })}
+                    onPointerMove={(e) => {
+                      const r = e.currentTarget.getBoundingClientRect();
+                      const tx = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
+                      const ty = ((e.clientY - r.top) / Math.max(1, r.height)) * 2 - 1;
+                      canvasRef.current?.setReliefTilt(tx, ty);
+                    }}
+                    onPointerLeave={() => canvasRef.current?.setReliefTilt(0, 0)}
                     className="gold-btn museum-panel w-full text-right overflow-hidden group cursor-pointer"
                   >
-                    <div className="p-5 sm:p-6 bg-gradient-to-b from-[#0A1815] to-[#0F1F1C] flex items-center justify-center">
-                      <div className="carved-frame w-[78%] max-w-[260px]">
-                        <div className="carved-frame-inner">
-                          <div className="carved-frame-lip">
-                            <img
-                              src={imgPath(featuredArt)}
-                              alt={featuredArt.title}
-                              referrerPolicy="no-referrer"
-                              className="w-full max-h-[280px] object-contain mx-auto block transition-transform duration-500 group-hover:scale-[1.03]"
-                            />
+                    {/* Live 3D InstancedMesh Voxel Relief Window */}
+                    <div
+                      ref={attachReliefWindow}
+                      className="relative w-full aspect-[4/4.2] max-h-[340px] bg-transparent flex items-center justify-center overflow-hidden"
+                    >
+                      {webglFallback && (
+                        <div className="p-5 w-full h-full flex items-center justify-center bg-gradient-to-b from-[#0A1815] to-[#0F1F1C]">
+                          <div className="carved-frame w-[78%] max-w-[240px]">
+                            <div className="carved-frame-inner">
+                              <div className="carved-frame-lip">
+                                <PixelPainting
+                                  art={featuredArt}
+                                  mode="pixel"
+                                  gridSize={224}
+                                  loading="eager"
+                                  className="w-full max-h-[260px] object-contain mx-auto block"
+                                />
+                              </div>
+                            </div>
                           </div>
                         </div>
-                      </div>
+                      )}
                     </div>
                     <div className="px-4 py-3.5 border-t border-[#C6A45C]/25 flex items-center justify-between gap-3">
                       <div className="min-w-0">

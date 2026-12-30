@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { Check, Plus } from 'lucide-react';
-import { ArtWork, byArt, HabitItem, imgPath } from '../data/museum';
+import { ArtWork, byArt, HabitItem } from '../data/museum';
 import { ar } from '../lib/dates';
 import { HabitIcon } from './Icons';
+import { PixelPainting } from './PixelPainting';
 
 interface HabitCardProps {
   habit: HabitItem;
@@ -27,6 +28,7 @@ function HabitCard({
   const iconRef = useRef<HTMLDivElement | null>(null);
   const glowRef = useRef<HTMLDivElement | null>(null);
   const prevRef = useRef(completed);
+  const [scanTick, setScanTick] = useState(0);
 
   useEffect(() => {
     const left = leftRef.current;
@@ -48,33 +50,34 @@ function HabitCard({
 
     const tl = gsap.timeline();
     if (completed) {
+      setScanTick((t) => t + 1);
       if (icon) tl.to(icon, { opacity: 0, scale: 0.84, duration: 0.22, ease: 'power2.in' }, 0);
       tl.to(
         left,
-        { xPercent: -102, opacity: 0.08, duration: 0.78, ease: 'power3.inOut' },
+        { xPercent: -102, opacity: 0.08, duration: 0.72, ease: 'power3.inOut' },
         0.04
       );
       tl.to(
         right,
-        { xPercent: 102, opacity: 0.08, duration: 0.78, ease: 'power3.inOut' },
+        { xPercent: 102, opacity: 0.08, duration: 0.72, ease: 'power3.inOut' },
         0.04
       );
       if (glow) {
         tl.fromTo(
           glow,
-          { opacity: 0.65 },
-          { opacity: 0, duration: 0.95, ease: 'power2.out' },
-          0.1
+          { opacity: 0.62 },
+          { opacity: 0, duration: 0.9, ease: 'power2.out' },
+          0.08
         );
       }
     } else {
       tl.to(
         [left, right],
-        { xPercent: 0, opacity: 1, duration: 0.62, ease: 'power3.inOut' },
+        { xPercent: 0, opacity: 1, duration: 0.58, ease: 'power3.inOut' },
         0
       );
       if (icon) {
-        tl.to(icon, { opacity: 1, scale: 1, duration: 0.35, ease: 'power2.out' }, 0.3);
+        tl.to(icon, { opacity: 1, scale: 1, duration: 0.32, ease: 'power2.out' }, 0.28);
       }
     }
   }, [completed, reducedMotion]);
@@ -82,7 +85,7 @@ function HabitCard({
   return (
     <article
       className={`museum-panel flex flex-col gap-3 p-3 transition-colors duration-300 ${
-        completed ? 'border-[#EBD59A]/60' : 'border-[#C6A45C]/25'
+        completed ? 'border-[#EBD59A]/65' : 'border-[#C6A45C]/25'
       }`}
     >
       <button
@@ -94,11 +97,10 @@ function HabitCard({
       >
         <div className="carved-frame-compact w-full">
           <div className="relative w-full aspect-[1.24/1] overflow-hidden bg-[#0A1512]">
-            <img
-              src={imgPath(art)}
-              alt={art.title}
-              loading="lazy"
-              referrerPolicy="no-referrer"
+            <PixelPainting
+              art={art}
+              mode="pixel"
+              gridSize={192}
               className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
             />
 
@@ -110,11 +112,16 @@ function HabitCard({
               style={{
                 opacity: 0,
                 background:
-                  'radial-gradient(circle at center, rgba(235,213,154,0.8) 0%, rgba(198,164,92,0.22) 55%, transparent 80%)',
+                  'radial-gradient(circle at center, rgba(235,213,154,0.75) 0%, rgba(198,164,92,0.2) 55%, transparent 80%)',
               }}
             />
 
-            {/* Burgundy velvet curtains parting left/right */}
+            {/* Holographic gold scan line sweep when completed */}
+            {scanTick > 0 && completed && (
+              <div key={scanTick} aria-hidden="true" className="holo-scan-line" />
+            )}
+
+            {/* Pixel burgundy velvet curtains parting left/right */}
             <div ref={leftRef} aria-hidden="true" className="velvet-curtain-half velvet-curtain-left" />
             <div ref={rightRef} aria-hidden="true" className="velvet-curtain-half velvet-curtain-right" />
             <div aria-hidden="true" className="velvet-valance" />
@@ -213,9 +220,9 @@ export function HabitGallery({
         <span className="whitespace-nowrap">
           {ar(count)} من {ar(total)} لوحات
         </span>
-        <div className="h-[3px] flex-1 bg-[#C6A45C]/18 overflow-hidden">
+        <div className="h-[4px] flex-1 bg-[#C6A45C]/18 overflow-hidden border border-[#C6A45C]/25">
           <div
-            className="h-full bg-gradient-to-l from-[#EBD59A] via-[#C6A45C] to-[#8F6D2E] transition-all duration-700 ease-out"
+            className="h-full gold-progress-fill transition-all duration-700 ease-out"
             style={{ width: `${pct}%` }}
           />
         </div>

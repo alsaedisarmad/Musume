@@ -5,13 +5,13 @@ import {
   ART,
   ArtWork,
   HabitItem,
-  imgPath,
   MONTHS,
   MuseumState,
   WEEKDAYS,
 } from '../data/museum';
 import { ar, labelDate, toIso } from '../lib/dates';
 import { exportMuseumBackup, validateImportedState } from '../lib/storage';
+import { PixelPainting } from './PixelPainting';
 
 export type ModalState =
   | { type: 'none' }
@@ -54,6 +54,13 @@ export function MuseumModals({
   const artRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [newHabitLabel, setNewHabitLabel] = useState('');
+  const [artMode, setArtMode] = useState<'pixel' | 'original'>('pixel');
+
+  useEffect(() => {
+    if (modal.type === 'art' || modal.type === 'month') {
+      setArtMode('pixel');
+    }
+  }, [modal]);
 
   useEffect(() => {
     if (modal.type === 'none') return;
@@ -150,17 +157,51 @@ export function MuseumModals({
 
         {modal.type === 'art' && (
           <div className="space-y-4">
-            <div className="text-xs text-[#C6A45C]">
-              {modal.habitLabel ? `لوحة إنجاز · ${modal.habitLabel}` : modal.art.museum}
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="text-xs text-[#C6A45C]">
+                {modal.habitLabel ? `لوحة إنجاز · ${modal.habitLabel}` : modal.art.museum}
+              </div>
+              <div
+                role="group"
+                aria-label="نمط عرض اللوحة"
+                className="inline-flex border border-[#C6A45C]/40 bg-[#07110F]/80 p-0.5 text-xs"
+              >
+                <button
+                  type="button"
+                  onClick={() => setArtMode('pixel')}
+                  aria-pressed={artMode === 'pixel'}
+                  className={`px-3 py-1 cursor-pointer transition-colors ${
+                    artMode === 'pixel'
+                      ? 'bg-[#C6A45C] text-[#07110F] font-semibold'
+                      : 'text-[#A9A18C] hover:text-[#F3E9D2]'
+                  }`}
+                >
+                  بكسل
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setArtMode('original')}
+                  aria-pressed={artMode === 'original'}
+                  className={`px-3 py-1 cursor-pointer transition-colors ${
+                    artMode === 'original'
+                      ? 'bg-[#C6A45C] text-[#07110F] font-semibold'
+                      : 'text-[#A9A18C] hover:text-[#F3E9D2]'
+                  }`}
+                >
+                  الأصلية
+                </button>
+              </div>
             </div>
             <div ref={artRef} className="max-w-sm mx-auto my-4">
               <div className="carved-frame">
                 <div className="carved-frame-inner">
                   <div className="carved-frame-lip">
-                    <img
-                      src={imgPath(modal.art)}
+                    <PixelPainting
+                      art={modal.art}
+                      mode={artMode}
+                      gridSize={224}
+                      loading="eager"
                       alt={`${modal.art.title} — ${modal.art.artist}`}
-                      referrerPolicy="no-referrer"
                       className="w-full max-h-[380px] object-contain mx-auto block"
                     />
                   </div>
@@ -193,21 +234,55 @@ export function MuseumModals({
 
           return (
             <div className="space-y-5">
-              <div>
-                <div className="text-xs text-[#C6A45C]">
-                  {MONTHS[modal.index]} ٢٠٢٧ · {a.city}
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div>
+                  <div className="text-xs text-[#C6A45C]">
+                    {MONTHS[modal.index]} ٢٠٢٧ · {a.city}
+                  </div>
+                  <h2 className="font-display text-3xl text-[#F3E9D2] mt-1">{a.museum}</h2>
                 </div>
-                <h2 className="font-display text-3xl text-[#F3E9D2] mt-1">{a.museum}</h2>
+                <div
+                  role="group"
+                  aria-label="نمط عرض اللوحة"
+                  className="inline-flex border border-[#C6A45C]/40 bg-[#07110F]/80 p-0.5 text-xs"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setArtMode('pixel')}
+                    aria-pressed={artMode === 'pixel'}
+                    className={`px-3 py-1 cursor-pointer transition-colors ${
+                      artMode === 'pixel'
+                        ? 'bg-[#C6A45C] text-[#07110F] font-semibold'
+                        : 'text-[#A9A18C] hover:text-[#F3E9D2]'
+                    }`}
+                  >
+                    بكسل
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setArtMode('original')}
+                    aria-pressed={artMode === 'original'}
+                    className={`px-3 py-1 cursor-pointer transition-colors ${
+                      artMode === 'original'
+                        ? 'bg-[#C6A45C] text-[#07110F] font-semibold'
+                        : 'text-[#A9A18C] hover:text-[#F3E9D2]'
+                    }`}
+                  >
+                    الأصلية
+                  </button>
+                </div>
               </div>
 
               <div ref={artRef} className="max-w-md mx-auto">
                 <div className="carved-frame">
                   <div className="carved-frame-inner">
                     <div className="carved-frame-lip">
-                      <img
-                        src={imgPath(a)}
+                      <PixelPainting
+                        art={a}
+                        mode={artMode}
+                        gridSize={224}
+                        loading="eager"
                         alt={`${a.title} — ${a.artist}`}
-                        referrerPolicy="no-referrer"
                         className="w-full max-h-[300px] object-contain mx-auto block"
                       />
                     </div>

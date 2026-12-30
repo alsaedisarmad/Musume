@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
-import { ART, imgPath, MONTHS, MuseumState } from '../data/museum';
+import { ART, MONTHS, MuseumState } from '../data/museum';
 import { ar } from '../lib/dates';
+import { PixelPainting } from './PixelPainting';
 
 interface YearHallsProps {
   state: MuseumState;
@@ -114,11 +115,10 @@ export function YearHalls({
             <div className="p-2.5 pb-0">
               <div className="carved-frame-compact">
                 <div className="aspect-[4/3] w-full overflow-hidden bg-[#0A1512]">
-                  <img
-                    src={imgPath(a)}
-                    alt={a.title}
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
+                  <PixelPainting
+                    art={a}
+                    mode="pixel"
+                    gridSize={208}
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />
                 </div>
