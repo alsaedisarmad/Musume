@@ -1,0 +1,6 @@
+{
+  "name": "متحف ساره 2027",
+  "description": "متحف ساره 2027 — يوميات وعادات وأعمال فنية على مدار السنة في تجربة متحف خاص ثلاثي الأبعاد ونصف.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
